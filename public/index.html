@@ -1,0 +1,44 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>agent智能聊天</title>
+<style>
+:root{--bg:#0f1020;--card:#1a1b30;--text:#f2f2ff;--mut:#9a9ab5;--acc:#7c6cff}
+body[data-style=sea]{--bg:#071826;--card:#0e2a3f;--acc:#22aaff}body[data-style=ink]{--bg:#0a0a0a;--card:#171717;--acc:#888}
+body[data-style=white]{--bg:#f6f6f8;--card:#fff;--text:#18181f;--mut:#777;--acc:#6c5cff}body[data-style=pink]{--bg:#fff0f5;--card:#fff;--text:#3a1a28;--mut:#a06;--acc:#ff6aa5}
+body[data-style=green]{--bg:#071a12;--card:#0e2f20;--acc:#2ecc8a}body[data-style=orange]{--bg:#1d1206;--card:#33200d;--acc:#ff9a3c}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui;background:var(--bg);color:var(--text)}
+header{display:flex;gap:8px;align-items:center;padding:12px;flex-wrap:wrap}h1{font-size:18px;margin:0 auto 0 0}
+button,select,input,textarea{background:var(--card);color:var(--text);border:1px solid #ffffff22;border-radius:12px;padding:10px 12px}
+button{cursor:pointer}button.primary{background:var(--acc);color:#fff;border:0}
+main{max-width:860px;margin:auto;padding:12px}#msgs{display:flex;flex-direction:column;gap:10px;min-height:50vh}
+.msg{padding:12px 14px;border-radius:16px;background:var(--card);white-space:pre-wrap;line-height:1.6}.msg.user{align-self:flex-end;background:var(--acc);color:#fff}
+.row{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}.row input{flex:1;min-width:200px}textarea{flex:1;min-height:52px}
+#styles{display:none;gap:8px;flex-wrap:wrap}#styles button{flex:1}.small{color:var(--mut);font-size:13px}
+</style></head><body>
+<header><h1>agent智能聊天</h1><span id="who" class="small"></span>
+<button onclick="toggleStyles()">换风格</button><a href="/auth/google"><button class="primary">谷歌登录</button></a><a href="/auth/logout"><button>退出</button></a></header>
+<main><div id="styles"></div>
+<div class="row"><input id="key" type="password" placeholder="粘贴任意 key，自动识别 Gemini / Adaption"><button class="primary" onclick="identify()">识别并保存</button><select id="model"></select></div>
+<div id="status" class="small"></div><div id="msgs"></div>
+<div class="row"><textarea id="input" placeholder="输入消息，回车发送"></textarea><button class="primary" onclick="send()">发送</button></div>
+</main><script>
+let provider=localStorage.provider||'',messages=JSON.parse(localStorage.msgs||'[]'),user=null;
+const styles=[['nebula','星云紫'],['sea','深海蓝'],['ink','墨夜黑'],['white','极简白'],['pink','樱花粉'],['green','翡翠绿'],['orange','暖阳橙']];
+document.body.dataset.style=localStorage.style||'nebula';
+const stylesEl=document.getElementById('styles'),modelEl=document.getElementById('model'),msgsEl=document.getElementById('msgs'),statusEl=document.getElementById('status');
+styles.forEach(([v,n])=>{let b=document.createElement('button');b.textContent=n;b.onclick=()=>setStyle(v);stylesEl.appendChild(b)});
+function toggleStyles(){stylesEl.style.display=stylesEl.style.display==='flex'?'none':'flex'}
+async function setStyle(v){document.body.dataset.style=v;localStorage.style=v;if(user)fetch('/api/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({style:v,model:modelEl.value})})}
+function render(){msgsEl.innerHTML=messages.map(m=>'<div class="msg '+m.role+'">'+m.content.replace(/</g,'&lt;')+'</div>').join('');localStorage.msgs=JSON.stringify(messages)}
+async function identify(){const key=document.getElementById('key').value.trim();if(!key)return;statusEl.textContent='识别中…';
+ const r=await fetch('/api/identify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key})});const j=await r.json();
+ if(!r.ok){statusEl.textContent=j.error;return}provider=j.provider;localStorage.provider=provider;localStorage.key=key;
+ modelEl.innerHTML=j.models.map(m=>'<option>'+m+'</option>').join('');statusEl.textContent='已识别 '+provider+'，'+j.models.length+' 个模型'+(user?'，key已按账号保存':'，登录后按账号保存')}
+async function send(){const t=document.getElementById('input').value.trim();if(!t)return;document.getElementById('input').value='';
+ messages.push({role:'user',content:t});render();statusEl.textContent='思考中…';
+ const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:localStorage.key||'',provider,model:modelEl.value,messages})});const j=await r.json();
+ statusEl.textContent=r.ok?('模型 '+j.model):j.error;if(r.ok){messages.push({role:'assistant',content:j.text});render()}}
+document.getElementById('input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
+fetch('/api/me').then(r=>r.json()).then(j=>{user=j.user;document.getElementById('who').textContent=user?user.email:'未登录（本地保存）';
+ if(j.style)setStyle(j.style);if(j.messages&&j.messages.length)messages=j.messages.map(m=>({role:m.role,content:m.content}));
+ if(j.hasKey){statusEl.textContent='已保存 key …'+j.keyTail+'，不用重填';provider=j.provider||provider;if(j.model)modelEl.innerHTML='<option>'+j.model+'</option>'}
+ render()});render();
+</script></body></html>

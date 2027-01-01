@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>agent智能聊天</title>
 <style>
-:root{--ease:cubic-bezier(0.22,1,0.36,1);--spring:cubic-bezier(0.34,1.56,0.64,1);--bg:#0f1020;--card:#1a1b30;--text:#f2f2ff;--mut:#9a9ab5;--acc:#7c6cff}
+:root{--ease:cubic-bezier(0.22,1,0.36,1);--spring:cubic-bezier(0.34,1.56,0.64,1);--bg:#f3f4f8;--card:#ffffffcc;--text:#17172a;--mut:#6b6b85;--acc:#6366f1}
 body[data-style=sea]{--bg:#071826;--card:#0e2a3f;--acc:#22aaff}body[data-style=ink]{--bg:#0a0a0a;--card:#171717;--acc:#888}
 body[data-style=white]{--bg:#f6f6f8;--card:#fff;--text:#18181f;--mut:#777;--acc:#6c5cff}body[data-style=pink]{--bg:#fff0f5;--card:#fff;--text:#3a1a28;--mut:#a06;--acc:#ff6aa5}
 body[data-style=green]{--bg:#071a12;--card:#0e2f20;--acc:#2ecc8a}body[data-style=orange]{--bg:#1d1206;--card:#33200d;--acc:#ff9a3c}
@@ -38,6 +38,12 @@ textarea{border:0;background:transparent;resize:none}textarea:focus{outline:none
 #styles button{border-radius:14px;min-height:52px}
 #status{padding:6px 4px}
 @media(max-width:640px){header{padding:10px}h1{font-size:16px;width:100%}.msg{max-width:92%}}
+
+@media(prefers-color-scheme:dark){body[data-style=nebula]{--bg:#0a0a10;--card:#1a1b30cc;--text:#f2f2ff;--mut:#9a9ab5}}
+button.primary,.msg.user{background:linear-gradient(120deg,#6366f1,#8b5cf6,#06b6d4)!important}
+.empty{text-align:center;padding:48px 10px}.empty h2{font-size:34px;background:linear-gradient(90deg,#6366f1,#8b5cf6,#06b6d4);-webkit-background-clip:text;color:transparent}
+.sugs{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:640px;margin:18px auto}.sugs button{padding:16px;text-align:left;border-radius:16px}
+@media(max-width:640px){.sugs{grid-template-columns:1fr}}
 </style></head><body>
 <header><h1>agent智能聊天</h1><span id="who" class="small"></span>
 <button id="liveBtn" onclick="toggleLive()" title="Gemini Live实时通话，需Gemini key">📞 Live通话</button><button id="callBtn" onclick="toggleCall()" title="开启后：说话自动发送，回复自动朗读，再自动听下一句">📞 声聊：关</button><button onclick="toggleStyles()">换风格</button><a href="/auth/google"><button class="primary">谷歌登录</button></a><a href="/auth/logout"><button>退出</button></a></header>
@@ -56,7 +62,7 @@ b.ondragstart=()=>{dragEl=b;b.classList.add('drag')};b.ondragend=()=>{b.classLis
 b.ondragover=e=>{e.preventDefault();if(dragEl&&dragEl!==b)stylesEl.insertBefore(dragEl,b)};b.dataset.v=v;stylesEl.appendChild(b)});
 function toggleStyles(){const open=stylesEl.style.display!=='flex';stylesEl.style.display='flex';requestAnimationFrame(()=>stylesEl.classList.toggle('hide',!open));if(!open)setTimeout(()=>stylesEl.style.display='none',300)}
 async function setStyle(v){document.body.dataset.style=v;localStorage.style=v;if(user)fetch('/api/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({style:v,model:modelEl.value})})}
-function render(){msgsEl.innerHTML=messages.map(m=>'<div class="msg '+m.role+'">'+m.content.replace(/</g,'&lt;')+'</div>').join('');localStorage.msgs=JSON.stringify(messages)}
+function render(){msgsEl.innerHTML=messages.length?messages.map(m=>'<div class="msg '+m.role+'">'+m.content.replace(/</g,'&lt;')+'</div>').join(''):'<div class="empty"><h2>想聊点什么？</h2><p class="small">导入 key 后自动识别模型 · 记录自动保存</p><div class="sugs">'+['解释量子纠缠','写一首秋天的短诗','写个Python脚本','帮我背单词'].map(x=>'<button onclick="document.getElementById(\'input\').value=\''+x+'\'">'+x+'</button>').join('')+'</div></div>';localStorage.msgs=JSON.stringify(messages)}
 function countUp(el,to){if(!el)return;if(matchMedia('(prefers-reduced-motion: reduce)').matches){el.textContent=to;return}let st=null;function f(t){if(!st)st=t;let p=Math.min(1,(t-st)/600);el.textContent=Math.round(to*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(f)}requestAnimationFrame(f)}
 async function identify(){const key=document.getElementById('key').value.trim();if(!key)return;statusEl.textContent='识别中…';
  const r=await fetch('/api/identify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key})});const j=await r.json();
